@@ -1,18 +1,34 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import {
   AppHeader,
+  Button,
+  CategoryChip,
   DemoNote,
+  Heading,
   EmptyState,
   ErrorState,
   LoadingSkeleton,
   OutfitCard,
   Page,
 } from "../components/ui";
-import { EXPLORE_PAGE_SIZE, explorePage, cardOutfit } from "../lib/explore";
+import {
+  ANY_PRICE,
+  EXPLORE_PAGE_SIZE,
+  type PriceFilter,
+  explorePage,
+  cardOutfit,
+} from "../lib/explore";
+import { colors } from "../theme";
 import { useApp } from "../lib/state";
 import { styleLabel, useOnboarding } from "../lib/onboarding";
 
@@ -40,13 +56,108 @@ const CHIPS = [
   "Swimwear",
 ];
 
+const SORTS = [
+  ["", "Featured"],
+  ["asc", "Price: Low to High"],
+  ["desc", "Price: High to Low"],
+] as const;
+const RANGES: [string, number | null, number | null][] = [
+  ["All prices", null, null],
+  ["Under $50", null, 50],
+  ["$50 – $100", 50, 100],
+  ["$100 – $200", 100, 200],
+  ["$200+", 200, null],
+];
+const rangeName = (p: PriceFilter) =>
+  RANGES.find(([, min, max]) => min === p.min && max === p.max)?.[0];
+// "Price", "Low → High", "Under $50" or "Low → High · Under $50".
+function priceLabel(p: PriceFilter) {
+  const sort = p.sort ? (p.sort === "asc" ? "Low → High" : "High → Low") : "";
+  const range = p.min != null || p.max != null ? rangeName(p) : "";
+  return [sort, range].filter(Boolean).join(" · ") || "Price";
+}
+
+function PriceSheet({
+  value,
+  onChange,
+  onClose,
+}: {
+  value: PriceFilter | null;
+  onChange: (p: PriceFilter) => void;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const p = value ?? ANY_PRICE;
+  return (
+    <Modal
+      visible={!!value}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <Pressable
+        accessibilityLabel="Close"
+        onPress={onClose}
+        style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }}
+      />
+      <View
+        style={{
+          backgroundColor: colors.cream,
+          borderTopLeftRadius: 32,
+          borderTopRightRadius: 32,
+          padding: 22,
+          paddingBottom: 22 + insets.bottom,
+          gap: 14,
+        }}
+      >
+        <Heading size={22}>Sort by price</Heading>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {SORTS.map(([sort, label]) => (
+            <CategoryChip
+              key={label}
+              label={label}
+              selected={p.sort === sort}
+              onPress={() => onChange({ ...p, sort })}
+            />
+          ))}
+        </View>
+        <Heading size={22}>Price range</Heading>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {RANGES.map(([label, min, max]) => (
+            <CategoryChip
+              key={label}
+              label={label}
+              selected={p.min === min && p.max === max}
+              onPress={() => onChange({ ...p, min, max })}
+            />
+          ))}
+        </View>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Button
+              title="Reset"
+              secondary
+              onPress={() => onChange(ANY_PRICE)}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button title="Done" onPress={onClose} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 export default function Feed() {
   const { session } = useApp();
   const insets = useSafeAreaInsets();
   const list = React.useRef<FlatList>(null);
   const [search, setSearch] = useState(""),
     [query, setQuery] = useState(""),
-    [selected, setSelected] = useState("Trending");
+    [selected, setSelected] = useState("Trending"),
+    [price, setPrice] = useState(ANY_PRICE),
+    [sheet, setSheet] = useState(false);
   // Open on the first picked style Explore has a filter for.
   const picked = useOnboarding()
     .answers.styles.map(styleLabel)
@@ -61,20 +172,25 @@ export default function Feed() {
     return () => clearTimeout(timer);
   }, [search]);
   const feed = useInfiniteQuery({
-    queryKey: ["explore", session?.user.id, query, selected],
+    queryKey: ["explore", session?.user.id, query, selected, price],
     initialPageParam: -1,
-    queryFn: ({ pageParam }) => explorePage(query, selected, pageParam),
-    getNextPageParam: (page) =>
-      page.length === EXPLORE_PAGE_SIZE
-        ? page[page.length - 1]!.rank
-        : undefined,
+    queryFn: ({ pageParam }) => explorePage(query, selected, pageParam, price),
+    getNextPageParam: (page, pages) =>
+      page.length < EXPLORE_PAGE_SIZE
+        ? undefined
+        : price.sort
+          ? pages.length * EXPLORE_PAGE_SIZE
+          : page[page.length - 1]!.rank,
+    // Keep the current cards up while a new filter loads, so nothing flashes.
+    placeholderData: keepPreviousData,
     staleTime: 30000,
   });
   const data = feed.data?.pages.flat() ?? [];
-  const filtered = !!query || selected !== "Trending";
+  const priced = price !== ANY_PRICE;
+  const filtered = !!query || selected !== "Trending" || priced;
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [query, selected]);
+  }, [query, selected, price]);
   return (
     <Page scroll={false}>
       <FlatList
@@ -109,21 +225,28 @@ export default function Feed() {
             chips={CHIPS}
             selected={selected}
             onSelect={setSelected}
+            lead={
+              <CategoryChip
+                label={priceLabel(price) + " ▾"}
+                selected={priced}
+                onPress={() => setSheet(true)}
+              />
+            }
           />
         }
         renderItem={({ item, index }) => (
           <View style={{ flex: 1, maxWidth: "50%", paddingTop: 14 }}>
             <OutfitCard
               outfit={cardOutfit(item)}
-              label={index === 0}
-              caption={item.price_label || "Sample"}
-              source={!!item.photo_url}
+              price={item.price_label || "Sample"}
+              white={item.photo_white}
+              // Style tag sits under the photo, beside the brand, never on it.
               sticker={
                 !filtered && index < 2
                   ? index === 0
                     ? "Trending"
                     : "New"
-                  : undefined
+                  : item.style || undefined
               }
               onTry={() =>
                 router.push({
@@ -147,11 +270,12 @@ export default function Feed() {
               <EmptyState
                 title="No fits found."
                 message="Try a different name, brand, category or style."
-                action="Clear filters"
+                action="Reset filters"
                 onPress={() => {
                   setSearch("");
                   setQuery("");
                   setSelected("Trending");
+                  setPrice(ANY_PRICE);
                 }}
               />
             )}
@@ -171,6 +295,14 @@ export default function Feed() {
             <DemoNote text="Product photos from brand stores · prices and availability may change" />
           </View>
         }
+      />
+      <PriceSheet
+        value={sheet ? price : null}
+        // Reset hands back ANY_PRICE itself, so "priced" stays a cheap identity check.
+        onChange={(p) =>
+          setPrice(p.sort || p.min != null || p.max != null ? p : ANY_PRICE)
+        }
+        onClose={() => setSheet(false)}
       />
     </Page>
   );

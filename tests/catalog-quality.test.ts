@@ -79,6 +79,7 @@ before(async () => {
   for (const file of [
     "202611200034_us_explore.sql",
     "202611200035_explore_quality.sql",
+    "202611270038_photo_white.sql",
   ])
     await db.exec(await readFile("supabase/migrations/" + file, "utf8"));
 });
@@ -152,4 +153,32 @@ test("style tabs match style exactly and accessories need explicit evidence", as
       style,
     );
   }
+});
+
+const { backdrop } = createRequire(import.meta.url)(
+  "../scripts/photo-white.cjs",
+);
+// A 100x100 picture of one colour, with an optional dark bottom-left corner.
+const picture = (rgb: number[], model = false) => {
+  const data = new Uint8Array(100 * 100 * 4);
+  for (let i = 0; i < 100 * 100; i++) {
+    const dark = model && i % 100 < 10 && i >= 90 * 100;
+    data.set([...(dark ? [20, 20, 20] : rgb), 255], i * 4);
+  }
+  return { data, width: 100, height: 100 };
+};
+
+test("only plain light-grey backdrops are lifted to white", () => {
+  assert.equal(backdrop(picture([236, 236, 237])), 236);
+  assert.equal(backdrop(picture([236, 236, 236], true)), 236);
+  assert.equal(backdrop(picture([255, 255, 255])), null);
+  assert.equal(backdrop(picture([150, 150, 150])), null);
+  assert.equal(backdrop(picture([245, 230, 200])), null);
+});
+
+test("backdrop shades reach the Explore feed", async () => {
+  const rows = await feed("");
+  const lifted = rows.filter((x) => x.photo_white !== null);
+  assert.ok(lifted.length > 1000);
+  assert.ok(lifted.every((x) => x.photo_white >= 222 && x.photo_white <= 251));
 });

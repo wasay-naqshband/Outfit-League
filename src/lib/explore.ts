@@ -28,6 +28,8 @@ export type ExploreOutfit = {
   photo_url: string | null;
   price_label: string;
   rank: number;
+  // Shade of a grey studio backdrop (222-251); null or absent: leave as is.
+  photo_white?: number | null;
 };
 export function cardOutfit(item: ExploreOutfit): Outfit {
   return {
@@ -38,19 +40,34 @@ export function cardOutfit(item: ExploreOutfit): Outfit {
   };
 }
 export const EXPLORE_PAGE_SIZE = 40;
+export type PriceFilter = {
+  sort: "" | "asc" | "desc";
+  min: number | null;
+  max: number | null; // exclusive
+};
+export const ANY_PRICE: PriceFilter = { sort: "", min: null, max: null };
 
+// `after` is the last rank seen, or with a price sort the number of items loaded.
 export async function explorePage(
   search: string,
   style: string,
   after = -1,
+  price: PriceFilter = ANY_PRICE,
 ): Promise<ExploreOutfit[]> {
   if (!supabase)
     throw new Error("Explore needs a connection. Please try again.");
   const { data, error } = await supabase.rpc("explore_page", {
     search_text: search.trim().slice(0, 100),
     style_filter: style === "Trending" ? "" : style,
-    after_rank: after,
+    after_rank: price.sort ? -1 : after,
     page_size: EXPLORE_PAGE_SIZE,
+    // Only sent when used, so the plain feed also works on the older database function.
+    ...(price.sort && {
+      price_sort: price.sort,
+      page_offset: Math.max(after, 0),
+    }),
+    ...(price.min != null && { min_price: price.min }),
+    ...(price.max != null && { max_price: price.max }),
   });
   if (error) throw new Error("Explore couldn’t load. Please try again.");
   return data;

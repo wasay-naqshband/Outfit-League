@@ -232,7 +232,7 @@ export function ExploreProduct({
               <Image
                 source={{ uri: sized(item.photo_url, 1200) }}
                 contentFit="cover"
-                contentPosition={{ left: "50%", top: "30%" }}
+                contentPosition="top"
                 accessibilityLabel={item.name + ", store photo"}
                 onError={() => setBroken(true)}
                 style={{ width: "100%", height: "100%" }}

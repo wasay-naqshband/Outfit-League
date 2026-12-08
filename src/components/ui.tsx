@@ -354,9 +354,11 @@ export function AppHeader({
   selected,
   onSelect,
   placeholder,
+  lead,
 }: {
   title: string;
   placeholder?: string;
+  lead?: React.ReactNode; // shown before the chips, e.g. a filter pill
   query: string;
   onQuery: (s: string) => void;
   chips: string[];
@@ -391,6 +393,7 @@ export function AppHeader({
         contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}
         style={{ marginTop: 14, flexGrow: 0 }}
       >
+        {lead}
         {chips.map((label) => (
           <CategoryChip
             key={label}
@@ -551,122 +554,124 @@ export function Figure({
     </View>
   );
 }
+// Lifts a grey studio backdrop to white: colour-dodge divides every pixel by
+// the backdrop's own shade, so white stays white and black stays black.
+export function StudioPhoto({
+  uri,
+  white,
+  label,
+}: {
+  uri: string;
+  white?: number | null;
+  label: string;
+}) {
+  const lift = white ? 255 - white + 2 : 0;
+  return (
+    <View style={s.studio}>
+      <Image
+        source={{ uri }}
+        style={{ flex: 1 }}
+        contentFit="cover"
+        contentPosition="top"
+        accessibilityLabel={label}
+      />
+      {lift > 0 && (
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: `rgb(${lift},${lift},${lift})`,
+              mixBlendMode: "color-dodge",
+            },
+          ]}
+        />
+      )}
+    </View>
+  );
+}
 // A product tile: the whole photo on top, every word underneath it.
 export function OutfitCard({
   outfit,
-  label = false,
+  price,
+  white,
   sticker,
-  source = false,
-  onPress,
   onTry,
-  caption,
 }: {
   outfit: Outfit;
-  label?: boolean;
+  price: string;
+  white?: number | null;
   sticker?: string;
-  source?: boolean;
-  onPress?: () => void;
-  onTry?: () => void;
-  caption?: string;
+  onTry: () => void;
 }) {
+  const open = () =>
+    router.push({ pathname: "/outfit/[id]", params: { id: outfit.id } });
   return (
     <View style={s.cardShadow}>
       <View style={s.tile}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={"Open " + outfit.name}
-          onPress={
-            onPress ??
-            (() =>
-              router.push({
-                pathname: "/outfit/[id]",
-                params: { id: outfit.id },
-              }))
-          }
+          onPress={open}
         >
-          {/* 4:5 is the most common store photo shape; "contain" never crops. */}
-          <LinearGradient
-            colors={
-              outfit.photo ? [c.white, c.white] : gradients[outfit.palette]
-            }
-            style={{ aspectRatio: 4 / 5 }}
-          >
-            {outfit.photo ? (
-              <Image
-                source={{ uri: `${outfit.photo}?width=600` }}
-                style={StyleSheet.absoluteFill}
-                contentFit="contain"
-                accessibilityLabel={outfit.name}
+          {/* Fills the frame edge to edge; anchored at the top so heads stay in. */}
+          {outfit.photo ? (
+            <View style={s.tilePhoto}>
+              <StudioPhoto
+                uri={`${outfit.photo}?width=600`}
+                white={white}
+                label={outfit.name}
               />
-            ) : (
-              <Figure image={outfit.image} />
-            )}
-          </LinearGradient>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              minHeight: 34,
-              paddingHorizontal: 8,
-            }}
-          >
-            <Text
-              numberOfLines={1}
-              style={{ flex: 1, fontFamily: f.bold, fontSize: 12 }}
+            </View>
+          ) : (
+            <LinearGradient
+              colors={gradients[outfit.palette]}
+              style={{ aspectRatio: 4 / 5 }}
             >
-              {source ? outfit.source : ""}
+              <Figure image={outfit.image} />
+            </LinearGradient>
+          )}
+        </Pressable>
+        <View style={{ padding: 8, paddingTop: 6, gap: 2 }}>
+          <View style={s.tileRow}>
+            <Text numberOfLines={1} style={s.tileBrand}>
+              {outfit.source}
             </Text>
             {sticker && (
               <StickerBadge
-                size={11}
-                style={{ paddingVertical: 2, paddingHorizontal: 7 }}
-                rotate={sticker === "New" ? "5deg" : "-6deg"}
-                color={sticker === "New" ? c.white : c.pink}
+                size={10}
+                style={{ paddingVertical: 1, paddingHorizontal: 6 }}
+                rotate="0deg"
+                color={
+                  sticker === "Trending"
+                    ? c.pink
+                    : sticker === "New"
+                      ? c.yellow
+                      : c.chip
+                }
               >
                 {sticker}
               </StickerBadge>
             )}
           </View>
-        </Pressable>
-        {label && (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 4,
-              paddingLeft: 8,
-              paddingRight: 4,
-              paddingBottom: 6,
-            }}
-          >
-            <View style={{ flex: 1 }}>
-              <Heading size={14} style={{ letterSpacing: -0.2 }}>
-                {outfit.name}
-              </Heading>
-              <Text
-                style={{ fontFamily: f.body, fontSize: 13, color: c.text3 }}
-              >
-                {caption ?? outfit.category}
-              </Text>
-            </View>
+          <Text numberOfLines={2} onPress={open} style={s.tileName}>
+            {outfit.name}
+          </Text>
+          <View style={s.tileRow}>
+            <Text numberOfLines={1} style={s.tilePrice}>
+              {price}
+            </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Try ${outfit.name}`}
-              onPress={
-                onTry ??
-                (() =>
-                  router.push({
-                    pathname: "/(tabs)/try-on",
-                    params: { look: outfit.id },
-                  }))
-              }
-              style={s.sparkle}
+              onPress={onTry}
+              hitSlop={8}
+              style={s.tileTry}
             >
-              <Icon name="sparkles" size={19} color={c.yellow} />
+              <Icon name="sparkles" size={15} color={c.yellow} />
             </Pressable>
           </View>
-        )}
+        </View>
       </View>
     </View>
   );
@@ -1029,18 +1034,36 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  // Like card, but as tall as what is inside it.
+  // Explore product tile: as tall as what is inside it.
   tile: {
-    borderWidth: 4,
-    borderColor: c.white,
-    borderRadius: 28,
+    borderRadius: 22,
     overflow: "hidden",
     backgroundColor: c.white,
   },
-  sparkle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  tilePhoto: { aspectRatio: 4 / 5 },
+  // "isolate" keeps the backdrop lift from blending with anything behind.
+  studio: { flex: 1, backgroundColor: c.white, isolation: "isolate" },
+  tileRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 4,
+    minHeight: 18,
+  },
+  tileBrand: { flex: 1, fontFamily: f.medium, fontSize: 11, color: c.text3 },
+  // Two lines are always reserved so every card is the same height.
+  tileName: {
+    fontFamily: f.bold,
+    fontSize: 13,
+    lineHeight: 17,
+    height: 34,
+    color: c.ink,
+  },
+  tilePrice: { flex: 1, fontFamily: f.bold, fontSize: 13, color: c.ink },
+  tileTry: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: c.ink,
     alignItems: "center",
     justifyContent: "center",
