@@ -27,6 +27,7 @@ import {
   cleanSourceUrl,
   deleteLibraryItem,
   libraryItem,
+  styleTags,
 } from "../../src/lib/library";
 import { useApp } from "../../src/lib/state";
 import { colors, fonts, gradients, shadow } from "../../src/theme";
@@ -72,11 +73,6 @@ const swatch = (word: string) =>
   SWATCH[word] ??
   Object.entries(SWATCH).find(([name]) => word.includes(name))?.[1] ??
   "#B9B3A3";
-const tagList = (tags: string) =>
-  tags
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
 
 function useFloat(off: boolean) {
   const y = useRef(new Animated.Value(0)).current;
@@ -134,7 +130,7 @@ export default function LibraryDetail() {
   const float = useFloat(reduce);
   const pop = useRef(new Animated.Value(reduce ? 1 : 0.6)).current;
   const item = query.data;
-  const tags = tagList(item?.tags ?? "");
+  const tags = styleTags(item?.tags ?? "", !!item?.explore_id);
   useEffect(() => {
     if (!tags.length || reduce) return;
     Animated.spring(pop, {
@@ -310,7 +306,7 @@ export default function LibraryDetail() {
                 style={{
                   height: 410,
                   borderRadius: 32,
-                  backgroundColor: "#DCD4FD",
+                  backgroundColor: "#F5F1E8",
                   overflow: "hidden",
                 }}
               >
@@ -383,7 +379,8 @@ export default function LibraryDetail() {
                       top: 22,
                       right: 22,
                       transform: [{ rotate: "8deg" }, { scale: pop }],
-                      backgroundColor: colors.pink,
+                      maxWidth: 160,
+                      backgroundColor: colors.yellow,
                       borderWidth: 3,
                       borderColor: colors.white,
                       borderRadius: 14,
@@ -392,7 +389,10 @@ export default function LibraryDetail() {
                       ...shadow(0.2),
                     }}
                   >
-                    <Text style={{ fontFamily: fonts.heading, fontSize: 18 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ fontFamily: fonts.heading, fontSize: 18 }}
+                    >
                       {tags[0]}
                     </Text>
                   </Animated.View>
@@ -525,16 +525,16 @@ export default function LibraryDetail() {
                       justifyContent: "center",
                       paddingHorizontal: 12,
                       borderRadius: 999,
-                      backgroundColor: "#FFE1F1",
+                      backgroundColor: colors.white,
                       borderWidth: 1.5,
-                      borderColor: "#FFB8DD",
+                      borderColor: "#E6E1D2",
                     }}
                   >
                     <Text
                       style={{
                         fontFamily: fonts.bold,
                         fontSize: 13,
-                        color: "#8A1F5C",
+                        color: colors.ink,
                       }}
                     >
                       # {tag}

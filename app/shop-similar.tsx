@@ -1,26 +1,26 @@
 import React, { useState } from "react";
 import { Linking, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   Body,
   Button,
+  EmptyState,
   ErrorState,
   FlatHeader,
   LoadingSkeleton,
+  OutfitCard,
   Page,
 } from "../src/components/ui";
-import { Bone, Grid, Retry } from "../src/components/ShoppingGrid";
-import { cleanSourceUrl, libraryItem, shopQuery } from "../src/lib/library";
-import { pieceLink, shopPiece, type Lookalike } from "../src/lib/tryon-api";
+import { cleanSourceUrl, libraryItem, styleTags } from "../src/lib/library";
+import { cardOutfit, similarOutfits } from "../src/lib/explore";
 import { useApp } from "../src/lib/state";
 
-// Saved inspiration → Shop similar styles: just the picks, each opening its
-// store page. The exact piece comes first when its source is known.
+// Saved piece → Shop similar styles: the exact piece first when its store is
+// known, then catalog pieces in the same category (same style first).
 export default function ShopSimilar() {
   const { session } = useApp();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [opening, setOpening] = useState("");
   const [error, setError] = useState("");
   const item = useQuery({
     queryKey: ["library-item", session?.user.id, id],
@@ -28,76 +28,83 @@ export default function ShopSimilar() {
     enabled: !!session && !!id,
   });
   const picks = useQuery({
-    queryKey: [
-      "shop-piece",
-      item.data && shopQuery(item.data),
-      item.data?.photo_path ? item.data.id : undefined,
-    ],
+    queryKey: ["similar", item.data?.id],
     queryFn: () =>
-      shopPiece(
-        shopQuery(item.data!),
-        item.data!.photo_path ? item.data!.id : undefined,
-      ),
+      similarOutfits({
+        explore_id: item.data!.explore_id,
+        category: item.data!.category,
+        style: styleTags(item.data!.tags, true)[0],
+      }),
     enabled: !!item.data,
-    staleTime: 1000 * 60 * 60,
-    retry: 1,
+    staleTime: 1000 * 60 * 10,
   });
   const exact = item.data?.source_url && cleanSourceUrl(item.data.source_url);
-
-  async function open(url: string, product?: Lookalike) {
-    if (opening) return;
-    setOpening(url);
-    setError("");
-    try {
-      await Linking.openURL(product ? (await pieceLink(product)).url : url);
-    } catch {
-      setError("This store link couldn’t open. Try again.");
-    } finally {
-      setOpening("");
-    }
-  }
+  const openOutfit = (outfit: string) =>
+    router.push({ pathname: "/outfit/[id]", params: { id: outfit } });
 
   return (
     <Page>
       <FlatHeader title="Similar styles" />
       <View style={{ paddingHorizontal: 20, gap: 16, paddingBottom: 100 }}>
-        {item.isPending ? (
-          <LoadingSkeleton />
+        {!session ? (
+          <Button
+            title="Sign in to see similar styles"
+            onPress={() => router.push("/auth")}
+          />
         ) : item.isError ? (
           <ErrorState
             message="This item couldn’t load."
             retry={() => void item.refetch()}
           />
+        ) : item.isPending || picks.isPending ? (
+          <LoadingSkeleton />
         ) : (
           <>
             {!!exact && (
               <Button
                 icon="shopping-bag"
                 title="Shop the exact piece"
-                disabled={!!opening}
-                onPress={() => void open(exact)}
+                onPress={() =>
+                  Linking.openURL(exact).catch(() =>
+                    setError("This store link couldn’t open. Try again."),
+                  )
+                }
               />
             )}
             {!!error && <Body style={{ color: "#A3321F" }}>{error}</Body>}
-            {picks.isPending ? (
-              <View style={{ flexDirection: "row", gap: 12 }}>
-                {[0, 1].map((i) => (
-                  <Bone
-                    key={i}
-                    style={{ flex: 1, height: 300, borderRadius: 24 }}
-                  />
+            {picks.isError ? (
+              <ErrorState
+                message="Similar styles couldn’t load."
+                retry={() => void picks.refetch()}
+              />
+            ) : !picks.data?.length ? (
+              <EmptyState
+                title="Nothing similar yet."
+                message="Explore has plenty more to try on."
+                action="Browse Explore"
+                onPress={() => router.navigate("/(tabs)")}
+              />
+            ) : (
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  justifyContent: "space-between",
+                  rowGap: 14,
+                }}
+              >
+                {picks.data.map((outfit) => (
+                  <View key={outfit.id} style={{ width: "47%" }}>
+                    <OutfitCard
+                      outfit={cardOutfit(outfit)}
+                      price={outfit.price_label || "Sample"}
+                      white={outfit.photo_white}
+                      sticker={outfit.style || undefined}
+                      onTry={() => openOutfit(outfit.id)}
+                    />
+                  </View>
                 ))}
               </View>
-            ) : picks.isError ? (
-              <Retry onPress={() => void picks.refetch()} />
-            ) : !picks.data.items.length ? (
-              <Body>No similar styles found right now.</Body>
-            ) : (
-              <Grid
-                items={picks.data.items}
-                opening={opening}
-                onShop={(product) => void open(product.url, product)}
-              />
             )}
           </>
         )}

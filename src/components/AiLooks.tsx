@@ -278,7 +278,7 @@ function LookCard({
         borderRadius: featured ? 30 : 26,
         borderWidth: 4,
         borderColor: colors.white,
-        backgroundColor: "#DCD5FF",
+        backgroundColor: "#F5F1E8",
         ...shadow(featured ? 0.2 : 0.14),
       }}
     >
@@ -686,7 +686,7 @@ export function AiLooksTab({ search }: { search: string }) {
               borderWidth: 3,
               borderColor: colors.white,
               overflow: "hidden",
-              backgroundColor: "#DCD5FF",
+              backgroundColor: "#F5F1E8",
               transform: [{ rotate: "-4deg" }],
               ...shadow(0.15),
             }}

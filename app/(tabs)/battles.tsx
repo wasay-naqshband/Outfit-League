@@ -1,8 +1,19 @@
-import React from "react";
-import { Pressable, Text, View } from "react-native";
+import React, { useState } from "react";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   Body,
   Button,
@@ -15,7 +26,7 @@ import {
 } from "../../src/components/ui";
 import { StickerTag } from "../../src/components/Redesign";
 import { BattleModeCards } from "../../src/components/BattleModeCards";
-import { myBattles, type BattleRow } from "../../src/lib/battles";
+import { battleCall, myBattles, type BattleRow } from "../../src/lib/battles";
 import { useApp } from "../../src/lib/state";
 import { colors, fonts, gradients, shadow } from "../../src/theme";
 
@@ -41,7 +52,46 @@ export default function Battles() {
     enabled: !!session,
     refetchInterval: 30000,
   });
+  const client = useQueryClient();
   const items = query.data?.pages.flat() ?? [];
+  // Swipe or trash button → confirm → delete; the row leaves the list at once.
+  function askDelete(item: BattleRow) {
+    const key = ["battles", session?.user.id];
+    const remove = async () => {
+      try {
+        await battleCall({ action: "delete", id: item.id });
+        client.setQueryData<InfiniteData<BattleRow[]>>(
+          key,
+          (data) =>
+            data && {
+              ...data,
+              pages: data.pages.map((page) =>
+                page.filter((row) => row.id !== item.id),
+              ),
+            },
+        );
+        client.removeQueries({
+          queryKey: ["battle", session?.user.id, item.id],
+        });
+      } catch (error) {
+        const text =
+          error instanceof Error
+            ? error.message
+            : "Couldn’t delete this battle.";
+        if (Platform.OS === "web") window.alert(text);
+        else Alert.alert("Couldn’t delete", text);
+      }
+    };
+    const message =
+      "This permanently deletes the battle, its votes and comments, and its shared photos.";
+    if (Platform.OS === "web") {
+      if (window.confirm(`Delete this battle?\n\n${message}`)) void remove();
+    } else
+      Alert.alert("Delete this battle?", message, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: () => void remove() },
+      ]);
+  }
   const liveCount = items.filter((item) => item.status === "published").length;
   const start = (kind: "choose" | "versus") =>
     router.push(
@@ -144,6 +194,7 @@ export default function Battles() {
                     key={item.id}
                     item={item}
                     last={i === items.length - 1}
+                    onDelete={() => askDelete(item)}
                     onPress={() =>
                       router.push({
                         pathname: "/battle/[id]",
@@ -169,15 +220,19 @@ export default function Battles() {
   );
 }
 
+const DELETE_WIDTH = 88;
 function BattleRowView({
   item,
   last,
   onPress,
+  onDelete,
 }: {
   item: BattleRow;
   last: boolean;
   onPress: () => void;
+  onDelete: () => void;
 }) {
+  const [width, setWidth] = useState(0);
   const tone =
     item.status === "published"
       ? { dot: "#1FAF66", text: "#0E6B45" }
@@ -192,71 +247,125 @@ function BattleRowView({
       ? "#F1EEE4"
       : item.kind === "versus"
         ? "#FFD2C8"
-        : "#E6E1FF";
+        : colors.chip;
 
+  // Swipe left to reveal Delete: a snapping horizontal scroll, no gesture library.
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${item.title}, ${STATUS[item.status]}`}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 64,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        backgroundColor: pressed ? colors.cream : colors.white,
-        borderBottomWidth: last ? 0 : 1,
-        borderBottomColor: "#F0ECE0",
-      })}
-    >
-      <View
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: 12,
-          backgroundColor: tile,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <ScrollView
+        horizontal
+        bounces={false}
+        showsHorizontalScrollIndicator={false}
+        snapToOffsets={[0, DELETE_WIDTH]}
+        snapToEnd={false}
+        decelerationRate="fast"
       >
-        <Text
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${item.title}, ${STATUS[item.status]}`}
+          onPress={onPress}
+          style={({ pressed }) => ({
+            width: width || undefined,
+            minHeight: 64,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            backgroundColor: pressed ? colors.cream : colors.white,
+            borderBottomWidth: last ? 0 : 1,
+            borderBottomColor: "#F0ECE0",
+          })}
+        >
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 12,
+              backgroundColor: tile,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: fonts.heading,
+                fontSize: item.kind === "versus" ? 13 : 12,
+                color: colors.ink,
+              }}
+            >
+              {item.kind === "versus" ? "VS" : "A/B"}
+            </Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: fonts.bold,
+                fontSize: 15,
+                color: colors.ink,
+              }}
+            >
+              {item.title}
+            </Text>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
+            >
+              {tone.dot && (
+                <View
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: 4,
+                    backgroundColor: tone.dot,
+                  }}
+                />
+              )}
+              <Text
+                style={{
+                  fontFamily: fonts.bold,
+                  fontSize: 11,
+                  color: tone.text,
+                }}
+              >
+                {STATUS[item.status]}
+              </Text>
+            </View>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${item.title}`}
+            hitSlop={8}
+            onPress={onDelete}
+            style={{ padding: 6 }}
+          >
+            <Icon name="trash-2" size={18} color={colors.text3} />
+          </Pressable>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Delete ${item.title}`}
+          onPress={onDelete}
           style={{
-            fontFamily: fonts.heading,
-            fontSize: item.kind === "versus" ? 13 : 12,
-            color: colors.ink,
+            width: DELETE_WIDTH,
+            backgroundColor: "#D63B24",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 2,
           }}
         >
-          {item.kind === "versus" ? "VS" : "A/B"}
-        </Text>
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text
-          numberOfLines={1}
-          style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.ink }}
-        >
-          {item.title}
-        </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-          {tone.dot && (
-            <View
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: 4,
-                backgroundColor: tone.dot,
-              }}
-            />
-          )}
+          <Icon name="trash-2" size={18} color={colors.white} />
           <Text
-            style={{ fontFamily: fonts.bold, fontSize: 11, color: tone.text }}
+            style={{
+              fontFamily: fonts.bold,
+              fontSize: 13,
+              color: colors.white,
+            }}
           >
-            {STATUS[item.status]}
+            Delete
           </Text>
-        </View>
-      </View>
-      <Icon name="chevron-right" size={18} color={colors.text3} />
-    </Pressable>
+        </Pressable>
+      </ScrollView>
+    </View>
   );
 }

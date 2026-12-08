@@ -15,7 +15,8 @@ export const colors = {
 };
 export const gradients = {
   yellow: ["#FFF48A", "#FFE93B", "#FFDD1F"],
-  lavender: ["#DCD5FF", "#B9ACFF"],
+  // Was purple; warm beige fits the yellow/cream/black theme.
+  lavender: ["#F5F1E8", "#EDE7DA"],
   coral: ["#FFC2B6", "#FF7A66"],
   mint: ["#CFF5E4", "#8EDDBC"],
   sun: ["#FFF1A8", "#FFD43B"],

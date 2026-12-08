@@ -46,6 +46,8 @@ import {
   checkPhoto,
   labelGarment,
   scanItem,
+  stylistChat,
+  type ChatTurn,
   type ClosetItem,
 } from "../_shared/stylist.ts";
 
@@ -1121,6 +1123,24 @@ Deno.serve(async (req) => {
         );
       });
       return reply({ type: photo.type, data: toBase64(photo.data) });
+    }
+    if (body.action === "chat") {
+      if (!env("GEMINI_API_KEY")) throw new Error("PROVIDER_NOT_CONFIGURED");
+      // Last 12 turns, each bounded; the newest must be the shopper's.
+      const turns = (Array.isArray(body.turns) ? body.turns : [])
+        .slice(-12)
+        .map((turn: Record<string, unknown>) => ({
+          role: turn?.role === "stylist" ? "stylist" : "user",
+          text:
+            typeof turn?.text === "string"
+              ? turn.text.trim().slice(0, 600)
+              : "",
+        }))
+        .filter((turn: ChatTurn) => turn.text) as ChatTurn[];
+      if (!turns.length || turns[turns.length - 1]!.role !== "user")
+        throw new Error("INVALID_REQUEST");
+      await rpc("battle_rate", { p_key: "chat:" + owner, p_max: 60 });
+      return reply(await stylistChat(env("GEMINI_API_KEY"), turns));
     }
     if (["rate", "colors", "outfit", "label"].includes(String(body.action))) {
       if (!env("GEMINI_API_KEY")) throw new Error("PROVIDER_NOT_CONFIGURED");

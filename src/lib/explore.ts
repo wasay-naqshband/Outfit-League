@@ -130,3 +130,45 @@ export async function photoGarment(url: string) {
   if (file.status !== 200) throw new Error("This garment photo couldn’t load.");
   return preparePhoto(file.uri);
 }
+
+// "Shop similar styles": catalog pieces in the same category, same style first.
+// Explore saves read category/style from their Explore row; own clothes use
+// their Closet category and first style tag.
+export async function similarOutfits(item: {
+  explore_id?: string | null;
+  category: string;
+  style?: string;
+}): Promise<ExploreOutfit[]> {
+  if (!supabase) throw new Error("Explore is unavailable.");
+  let { category } = item;
+  let style = item.style ?? "";
+  if (item.explore_id) {
+    const row = await supabase
+      .from("explore_outfits")
+      .select("category,style")
+      .eq("id", item.explore_id)
+      .maybeSingle();
+    if (row.data) ({ category, style } = row.data);
+  }
+  const pick = async (sameStyle: boolean) => {
+    let q = supabase!
+      .from("explore_outfits")
+      .select("*")
+      .eq("published", true)
+      .neq("id", item.explore_id ?? "")
+      .order("rank")
+      .limit(20);
+    if (category && category !== "Other") q = q.eq("category", category);
+    if (sameStyle) q = q.eq("style", style);
+    const { data, error } = await q;
+    if (error) throw new Error("Similar styles couldn’t load.");
+    return data as ExploreOutfit[];
+  };
+  const first = style ? await pick(true) : [];
+  if (first.length >= 6) return first;
+  const ids = new Set(first.map((x) => x.id));
+  return [...first, ...(await pick(false)).filter((x) => !ids.has(x.id))].slice(
+    0,
+    20,
+  );
+}

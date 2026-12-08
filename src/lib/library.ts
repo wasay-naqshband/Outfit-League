@@ -48,6 +48,7 @@ async function client() {
 }
 // The store search for a saved piece: its name, plus its colour when the
 // name doesn't already say it.
+export { styleTags } from "./style-tags";
 export const shopQuery = (item: LibraryItem) =>
   item.color && !item.name.toLowerCase().includes(item.color.toLowerCase())
     ? `${item.color} ${item.name}`
