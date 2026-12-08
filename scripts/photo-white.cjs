@@ -17,13 +17,15 @@ function rgba(bytes) {
   return { data: out, width, height };
 }
 
-const env = Object.fromEntries(
-  fs
-    .readFileSync(".env", "utf8")
-    .split(/\r?\n/)
-    .filter((line) => line.includes("="))
-    .map((line) => line.split(/=(.*)/).slice(0, 2)),
-);
+// Read only when run as a script; tests (and CI, which has no .env) just import backdrop.
+const readEnv = () =>
+  Object.fromEntries(
+    fs
+      .readFileSync(".env", "utf8")
+      .split(/\r?\n/)
+      .filter((line) => line.includes("="))
+      .map((line) => line.split(/=(.*)/).slice(0, 2)),
+  );
 
 // The backdrop level (0-255) of a studio shot, or null when there is nothing to
 // fix or it isn't a plain light-grey backdrop (lifestyle, coloured, white).
@@ -53,6 +55,7 @@ function backdrop({ data, width, height }) {
 module.exports = { backdrop };
 
 async function main() {
+  const env = readEnv();
   const rows = [];
   const key = env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
   for (let from = 0; ; from += 1000) {
