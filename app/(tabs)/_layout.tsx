@@ -1,7 +1,6 @@
 import React from "react";
 import { Tabs } from "expo-router";
 import { FloatingTabBar } from "../../src/components/FloatingTabBar";
-import { StylistChat } from "../../src/components/StylistChat";
 const labels: Record<string, string> = {
   index: "Explore",
   "try-on": "Try On",
@@ -15,10 +14,6 @@ export default function TabLayout() {
       screenOptions={{ headerShown: false }}
       tabBar={({ state, navigation }) => (
         <>
-          {/* Personal Stylist button on the browsing tabs only. */}
-          {["index", "closet"].includes(state.routes[state.index]!.name) && (
-            <StylistChat />
-          )}
           <FloatingTabBar
             active={labels[state.routes[state.index]!.name]!}
             onSelect={(label) => {

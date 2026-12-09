@@ -26,7 +26,53 @@ const STARTERS = [
   "Outfit ideas for a date night",
 ];
 
-// Floating ✦ button above the tab bar (Explore, Closet) that opens a
+// "AI" mark: black disc, yellow letters, a yellow sparkle badge.
+function AiEmblem({ size }: { size: number }) {
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: colors.ink,
+        borderWidth: 2,
+        borderColor: colors.yellow,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: fonts.bold,
+          fontSize: size * 0.4,
+          color: colors.yellow,
+          letterSpacing: 0.5,
+        }}
+      >
+        AI
+      </Text>
+      <View
+        style={{
+          position: "absolute",
+          top: -4,
+          right: -4,
+          width: size * 0.42,
+          height: size * 0.42,
+          borderRadius: size * 0.21,
+          backgroundColor: colors.yellow,
+          borderWidth: 1.5,
+          borderColor: colors.ink,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Icon name="sparkles" size={size * 0.24} color={colors.ink} />
+      </View>
+    </View>
+  );
+}
+
+// AI Assistant button for the Explore and Closet headers; opens a
 // fashion-only chat. The server declines anything that isn't fashion.
 export function StylistChat() {
   const insets = useSafeAreaInsets();
@@ -102,24 +148,11 @@ export function StylistChat() {
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Open your personal stylist"
+        accessibilityLabel="Open your AI personal stylist"
+        hitSlop={6}
         onPress={() => setOpen(true)}
-        style={{
-          position: "absolute",
-          right: 20,
-          bottom: Math.max(16, insets.bottom) + 76,
-          width: 54,
-          height: 54,
-          borderRadius: 27,
-          backgroundColor: colors.ink,
-          borderWidth: 2,
-          borderColor: colors.yellow,
-          alignItems: "center",
-          justifyContent: "center",
-          ...shadow(0.3),
-        }}
       >
-        <Icon name="sparkles" size={22} color={colors.yellow} />
+        <AiEmblem size={40} />
       </Pressable>
       <Modal
         visible={open}
@@ -151,18 +184,7 @@ export function StylistChat() {
               paddingBottom: 12,
             }}
           >
-            <View
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 19,
-                backgroundColor: colors.ink,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="sparkles" size={18} color={colors.yellow} />
-            </View>
+            <AiEmblem size={40} />
             <Heading size={22} style={{ flex: 1 }}>
               Your Personal Stylist
             </Heading>
@@ -190,7 +212,9 @@ export function StylistChat() {
                     color: colors.text2,
                   }}
                 >
-                  Ask me what to wear, how to pair pieces, or for fit ideas.
+                  I’m your personal AI fashion assistant, trained on fashion
+                  data. I help you match fits, coordinate colors, build outfits,
+                  and style your wardrobe.
                 </Text>
                 <View
                   style={{

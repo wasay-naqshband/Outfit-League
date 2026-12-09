@@ -4,7 +4,7 @@
 
 // Not something you wear: prints, home goods, stationery, toys, gift items.
 const NON_WEARABLE =
-  /\b(art ?prints?|prints? by|posters?|canvas prints?|framed|wall (art|hanging)|stickers?|decals?|candles?|mugs?|tumblers?|water bottles?|books?|zines?|magazines?|throw blankets?|towels?|rugs?|pillows?|cushions?|skate ?board|puzzles?|toys?|plush|vinyl|ornaments?|key ?(chain|ring)s?|lighters?|ash ?trays?|gift ?(cards?|sets?|boxes?)|e-?gift|home ?(decor|goods)|decor|fragrance|perfume|cologne|candle|incense|stationery|notebooks?|journals?|yoga mats?|sample|swatch|bundle|mask|jewel(ry|lery)|rings?|necklaces?|earrings?|bracelets?|watch(es)?|phone case|lanyard|underwear|briefs?|boxers?|bras?|socks?)\b/i;
+  /\b(art ?prints?|prints? by|posters?|canvas prints?|framed|wall (art|hanging)|stickers?|decals?|candles?|mugs?|tumblers?|water bottles?|books?|zines?|magazines?|throw blankets?|towels?|rugs?|pillows?|cushions?|skate ?board|puzzles?|toys?|plush|vinyl|ornaments?|key ?(chain|ring)s?|lighters?|ash ?trays?|gift ?(cards?|sets?|boxes?)|e-?gift|home ?(decor|goods)|decor|fragrance|perfume|cologne|candle|incense|stationery|notebooks?|journals?|yoga mats?|sample|swatch|bundle|mystery (bag|box)|blind (bag|box)|figurines?|collectibles?|take back bag|dog (sweater|coat)|mask|jewel(ry|lery)|rings?|necklaces?|earrings?|bracelets?|watch(es)?|phone case|lanyard|underwear|briefs?|boxers?|bras?|socks?)\b/i;
 
 // Garment type by head noun. In a title the garment is usually the last word
 // ("Raw Denim Jacket" is a jacket, "Low Top Sneaker" is a shoe), so we take the
@@ -164,7 +164,32 @@ const TAG_STYLES = [
   ["Minimal", /\bminimal(ist)?\b/i],
 ];
 
-function classifyStyle({ title, productType, tags, brandStyle }) {
+// Minimal is quiet and clean: heavy leather, plaid and novelty prints are not.
+// supabase/migrations/202612090040_explore_strict.sql applies the same rules.
+const HEAVY_LEATHER =
+  /\b(leather|suede)\b.*\b(jackets?|bombers?|anorak|coats?|parka|vest|pants|trousers?|shorts|overshirt|skirt)\b|\b(jackets?|bombers?|anorak|coats?|parka|vest|pants|trousers?|shorts|overshirt|skirt)\b.*\b(leather|suede)\b/i;
+const BIKER =
+  /\b(biker|rider|moto|motorcycle) (leather )?jackets?\b|\bstudded\b|\bspiked\b/i;
+const PLAID = /\b(plaid|flannel|tartan|buffalo check|gingham)\b/i;
+const NOVELTY_TEE =
+  /\b(bear|bunny|dog|cat|bird|skull|alien|dino(saur)?|monkey|shark)\b/i;
+function classifyStyle(item) {
+  const found = classifyBase(item);
+  const title = item.title;
+  if (
+    BIKER.test(title) &&
+    !["Streetwear", "Y2K", "Vintage"].includes(found.style)
+  )
+    return { style: "Streetwear", explicit: true };
+  if (found.style === "Minimal") {
+    if (HEAVY_LEATHER.test(title))
+      return { style: "Streetwear", explicit: true };
+    if (PLAID.test(title) || NOVELTY_TEE.test(title))
+      return { style: "Casual", explicit: true };
+  }
+  return found;
+}
+function classifyBase({ title, productType, tags, brandStyle }) {
   const text = `${title} ${productType}`;
   // An explicit style word beats the brand default.
   const strong = STYLES.find(([, re]) => re.test(text));

@@ -431,16 +431,9 @@ export default function TryOn() {
             </Text>
           </Pressable>
           <Pressable
-            accessibilityRole={latest ? "button" : undefined}
-            accessibilityLabel={latest ? "Open your latest try-on" : undefined}
-            disabled={!latest}
-            onPress={() =>
-              latest &&
-              router.push({
-                pathname: "/generation/[id]",
-                params: { id: latest.id },
-              })
-            }
+            accessibilityRole="button"
+            accessibilityLabel="Open your library"
+            onPress={() => router.push("/your-library")}
             style={{
               minHeight: 96,
               borderRadius: 28,
@@ -468,7 +461,7 @@ export default function TryOn() {
                   source={{ uri: latestView.data.afterUrl }}
                   contentFit="cover"
                   style={{ width: "100%", height: "100%" }}
-                  accessibilityLabel="Latest try-on result"
+                  accessibilityLabel="Your latest try-on"
                 />
               ) : (
                 <Icon name="sparkles" size={24} color={colors.yellow} />
@@ -476,15 +469,13 @@ export default function TryOn() {
             </View>
             <View style={{ flex: 1, gap: 4 }}>
               <Heading size={18} style={{ color: colors.white }}>
-                {latest ? "Your latest look" : "Your look lands here"}
+                Your library
               </Heading>
               <Body style={{ color: "#D9D6E3", fontSize: 13 }}>
-                {latest
-                  ? "Tap to open your finished try-on."
-                  : "Then save it, battle it or shop it."}
+                View all your generated try-ons
               </Body>
             </View>
-            {latest && <Icon name="chevron-right" color={colors.white} />}
+            <Icon name="chevron-right" color={colors.white} />
           </Pressable>
           <View
             style={{

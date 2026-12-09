@@ -31,6 +31,7 @@ import {
   thumbnail,
   verifiedOffers,
   retailOffers,
+  relevantFirst,
   shoppingProductPage,
   type Lookalike,
 } from "../_shared/lookalikes.ts";
@@ -1006,11 +1007,22 @@ Deno.serve(async (req) => {
       );
       const priced =
         serper && scan.query
-          ? await shopping(serper, scan.query).catch(() => [] as Lookalike[])
+          ? await shopping(serper, scan.query, fetch, 40).catch(
+              () => [] as Lookalike[],
+            )
           : [];
+      // Same garment type, closest words and colours first; up to 4 matches.
       return reply({
         scan,
-        items: serper ? await retailOffers(serper, priced) : [],
+        items: serper
+          ? await retailOffers(
+              serper,
+              relevantFirst(priced, scan),
+              fetch,
+              undefined,
+              4,
+            )
+          : [],
       });
     }
     // Older installed builds still request Closet Shop rails.

@@ -1,7 +1,7 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Modal, Platform, Pressable, Text, View } from "react-native";
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, useNavigation } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Body,
@@ -72,6 +72,26 @@ export default function ScanTab() {
   const [error, setError] = useState("");
   const [limited, setLimited] = useState(false);
   const startedAt = useRef(0);
+  const navigation = useNavigation();
+
+  // Back to the scan start: the report's back button and the Scan tab press.
+  function reset() {
+    void disposePhoto(photo);
+    setPhoto(null);
+    setResult(null);
+    setSaved(false);
+  }
+  // Tapping the Scan tab while its report is open starts a new scan.
+  const resetRef = useRef(reset);
+  resetRef.current = reset;
+  useEffect(
+    () =>
+      navigation.addListener("tabPress" as never, () => {
+        // Only when already on Scan; arriving from another tab keeps the report.
+        if (navigation.isFocused()) resetRef.current();
+      }),
+    [navigation],
+  );
 
   async function snap(camera: boolean) {
     if (busy) return;
@@ -145,12 +165,7 @@ export default function ScanTab() {
         scan={scan}
         items={result.items}
         error={error}
-        onBack={() => {
-          void disposePhoto(photo);
-          setPhoto(null);
-          setResult(null);
-          setSaved(false);
-        }}
+        onBack={reset}
         onShare={() => {
           void sharePreview(photo.uri, scan.name).catch(() =>
             setError("We couldn’t share that scan. Please try again."),

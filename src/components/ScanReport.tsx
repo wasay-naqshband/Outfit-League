@@ -523,37 +523,20 @@ export function ScanReport({
                 {shopError}
               </Body>
             )}
-            <Pressable
+          </View>
+          <View style={{ marginHorizontal: 20, gap: 12 }}>
+            <Button
+              secondary
+              icon="camera"
+              title="Scan another piece"
               onPress={onScanAnother}
-              accessibilityRole="button"
-              style={{
-                minHeight: 48,
-                flexDirection: "row",
-                justifyContent: "center",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <Icon name="camera" size={20} color={colors.yellow} />
-              <Text
-                style={{
-                  color: colors.white,
-                  fontFamily: fonts.bold,
-                  fontSize: 15,
-                }}
-              >
-                Scan another piece
-              </Text>
-            </Pressable>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button
-                secondary
-                icon="image"
-                title="Choose from gallery"
-                onPress={onGallery}
-                style={{ flex: 1, minHeight: 44, borderRadius: 14 }}
-              />
-            </View>
+            />
+            <Button
+              secondary
+              icon="image"
+              title="Choose from gallery"
+              onPress={onGallery}
+            />
           </View>
           {!!error && (
             <Body

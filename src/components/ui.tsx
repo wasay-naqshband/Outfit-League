@@ -355,8 +355,10 @@ export function AppHeader({
   onSelect,
   placeholder,
   lead,
+  action,
 }: {
   title: string;
+  action?: React.ReactNode; // shown beside the credits pill, e.g. the AI Assistant
   placeholder?: string;
   lead?: React.ReactNode; // shown before the chips, e.g. a filter pill
   query: string;
@@ -372,6 +374,7 @@ export function AppHeader({
         <Heading size={26} style={{ flex: 1 }}>
           {title}
         </Heading>
+        {action}
         <CreditPill compact />
         <SettingsButton />
       </View>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { StylistChat } from "../components/StylistChat";
 import {
   ActivityIndicator,
   FlatList,
@@ -219,6 +220,7 @@ export default function Feed() {
         }}
         ListHeaderComponent={
           <AppHeader
+            action={<StylistChat />}
             title="Explore"
             query={search}
             onQuery={setSearch}

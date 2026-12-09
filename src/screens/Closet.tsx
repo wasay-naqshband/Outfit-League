@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { StylistChat } from "../components/StylistChat";
 import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -50,6 +51,7 @@ export default function Closet() {
   return (
     <Page>
       <AppHeader
+        action={<StylistChat />}
         title="Closet"
         query={search}
         onQuery={setSearch}

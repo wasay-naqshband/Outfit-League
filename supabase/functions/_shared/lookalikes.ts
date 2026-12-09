@@ -255,6 +255,7 @@ export async function retailOffers(
   items: Lookalike[],
   request: typeof fetch = fetch,
   resolve?: ResolveDns,
+  count = 3,
 ): Promise<Lookalike[]> {
   const candidates = await verifiedOffers(key, items, request);
   const checked = await Promise.all(
@@ -268,14 +269,144 @@ export async function retailOffers(
         );
         if (!page.type.includes("html") || !shoppingProductPage(page.url))
           return null;
-        const price = productPrice(new TextDecoder().decode(page.data));
-        return price === null ? null : { ...item, url: page.url, price };
+        const html = new TextDecoder().decode(page.data);
+        const price = productPrice(html);
+        // The link must open the very product shown: store search can land on
+        // a neighbouring product of the same store.
+        return price === null || !samePiece(item.title, pageName(html))
+          ? null
+          : { ...item, url: page.url, price };
       } catch {
         return null;
       }
     }),
   );
-  return pieceOptions(checked.filter((item) => item !== null));
+  return pieceOptions(
+    checked.filter((item) => item !== null),
+    count,
+  );
+}
+
+const STOP = new Set([
+  "the",
+  "and",
+  "for",
+  "with",
+  "men",
+  "mens",
+  "women",
+  "womens",
+  "unisex",
+  "new",
+  "sale",
+  "size",
+]);
+// Lowercase words, "gray" = "grey", plural "s" dropped: "Washed Greys" ≈ "washed grey".
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/gray/g, "grey")
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !STOP.has(w))
+    .map((w) => w.replace(/s$/, ""));
+
+// The product's own name from its page: Product JSON-LD, else og:title, else <title>.
+export function pageName(html: string): string {
+  const find = (value: unknown): string => {
+    if (!value || typeof value !== "object") return "";
+    const object = value as Record<string, unknown>;
+    const types = Array.isArray(object["@type"])
+      ? object["@type"]
+      : [object["@type"]];
+    if (types.includes("Product") && typeof object.name === "string")
+      return object.name;
+    for (const child of Object.values(object)) {
+      const name = find(child);
+      if (name) return name;
+    }
+    return "";
+  };
+  for (const script of html.matchAll(
+    /<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
+  )) {
+    try {
+      const name = find(JSON.parse(script[1]!));
+      if (name) return name;
+    } catch {
+      // Another block may be valid.
+    }
+  }
+  return (
+    html.match(
+      /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i,
+    )?.[1] ??
+    html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ??
+    ""
+  );
+}
+// Same product when most of the shown title's words are in the page's name.
+// A page with no readable name can't be checked and passes.
+export function samePiece(shown: string, page: string): boolean {
+  const want = words(shown);
+  const have = new Set(words(page));
+  if (!want.length || !have.size) return true;
+  return want.filter((w) => have.has(w)).length / want.length >= 0.6;
+}
+
+// Garment type by its head noun (the last one named: "graphic bomber jacket").
+const FAMILIES: [string, RegExp][] = [
+  [
+    "outer",
+    /\b(bomber|jacket|coat|parka|puffer|windbreaker|anorak|blazer|varsity|trucker|shacket|fleece|vest|trench|overcoat|peacoat)s?\b/g,
+  ],
+  ["hoodie", /\b(hoodie|hooded|sweatshirt|crewneck)s?\b/g],
+  ["knit", /\b(sweater|pullover|knit|jumper|cardigan|turtleneck)s?\b/g],
+  [
+    "top",
+    /\b(t-?shirt|tee|shirt|top|blouse|tank|polo|henley|bodysuit|cami)s?\b/g,
+  ],
+  [
+    "bottom",
+    /\b(pants?|jeans?|trousers?|shorts?|skirt|cargos?|joggers?|sweatpants|leggings?|chinos?)\b/g,
+  ],
+  [
+    "shoe",
+    /\b(sneakers?|shoes?|boots?|loafers?|sandals?|trainers?|clogs?|heels?|slides)\b/g,
+  ],
+  ["dress", /\b(dress|gown|jumpsuit|romper)s?\b/g],
+  ["bag", /\b(bag|tote|backpack|purse|wallet|crossbody)s?\b/g],
+  ["head", /\b(hat|cap|beanie|bucket)s?\b/g],
+];
+export function family(text: string): string | null {
+  let best: [number, string] | null = null;
+  for (const [name, re] of FAMILIES)
+    for (const m of text.toLowerCase().matchAll(re))
+      if (!best || m.index! > best[0]) best = [m.index!, name];
+  return best?.[1] ?? null;
+}
+// Shopping results of the scanned garment's type, best word and colour matches
+// first (Google's order breaks ties).
+export function relevantFirst(
+  items: Lookalike[],
+  scan: { name: string; query: string; colors: { name: string }[] },
+): Lookalike[] {
+  const want = family(scan.name) ?? family(scan.query);
+  const terms = new Set(words(scan.name + " " + scan.query));
+  const colours = new Set(scan.colors.flatMap((c) => words(c.name)));
+  const score = (item: Lookalike) =>
+    words(item.title).reduce(
+      (n, w) => n + (colours.has(w) ? 2 : terms.has(w) ? 1 : 0),
+      0,
+    );
+  return items
+    .map((item, i) => ({ item, i, s: score(item) }))
+    .filter(({ item }) => {
+      const have = family(item.title);
+      return !want || !have || have === want;
+    })
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map(({ item }) => item);
 }
 
 // Small product photo for the AI score, bounded and image-only.

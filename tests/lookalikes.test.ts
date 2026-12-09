@@ -364,3 +364,104 @@ test("Fit report excludes wholesale, login redirects, broken pages and unpriced 
   assert.deepEqual(got, [{ ...item("joesusa.com"), price: 41.29 }]);
   assert.ok(!requests.some((url) => url.includes("noprice.com")));
 });
+
+test("Fit report keeps the scanned garment type and puts word and colour matches first", async () => {
+  const { relevantFirst, samePiece, pageName, family } =
+    await import("../supabase/functions/_shared/lookalikes.ts");
+  assert.equal(family("Washed grey graphic bomber jacket"), "outer");
+  assert.equal(family("Striped knit pullover"), "knit");
+  assert.equal(family("Pullover hoodie"), "hoodie");
+  const item = (title: string): Lookalike => ({
+    title,
+    store: title,
+    price: 50,
+    url: "https://x.com/products/a",
+    image: "https://x.com/a.jpg",
+  });
+  const got = relevantFirst(
+    [
+      item("Striped knit pullover sweater"),
+      item("Black bomber jacket"),
+      item("Washed gray graphic bomber jacket"),
+      item("Mystery thing"),
+    ],
+    {
+      name: "washed grey graphic bomber jacket",
+      query: "grey bomber jacket graphic",
+      colors: [{ name: "Grey" }],
+    },
+  );
+  assert.deepEqual(
+    got.map((x) => x.title),
+    [
+      "Washed gray graphic bomber jacket",
+      "Black bomber jacket",
+      "Mystery thing",
+    ],
+  );
+  // The page must be the shown product.
+  assert.equal(
+    samePiece(
+      "Washed gray graphic bomber jacket",
+      "Washed Graphic Bomber Jacket - Grey",
+    ),
+    true,
+  );
+  assert.equal(
+    samePiece(
+      "Washed gray graphic bomber jacket",
+      "Red & White Long Sleeve Tee",
+    ),
+    false,
+  );
+  assert.equal(
+    pageName(
+      '<script type="application/ld+json">{"@type":"Product","name":"Boxy Tee"}</script>',
+    ),
+    "Boxy Tee",
+  );
+  assert.equal(
+    pageName("<html><title>Plain Tee | Shop</title></html>"),
+    "Plain Tee | Shop",
+  );
+});
+
+test("Fit report drops a store page that is a different product than the one shown", async () => {
+  const { retailOffers } =
+    await import("../supabase/functions/_shared/lookalikes.ts");
+  const item = (host: string): Lookalike => ({
+    title: "Washed grey graphic bomber jacket",
+    store: host,
+    price: 80,
+    url: "https://" + host + "/products/jacket",
+    image: "https://images.com/" + host + ".jpg",
+  });
+  const page = (name: string) =>
+    new Response(
+      '<script type="application/ld+json">' +
+        JSON.stringify({
+          "@type": "Product",
+          name,
+          offers: { price: "79", priceCurrency: "USD" },
+        }) +
+        "</script>",
+      { headers: { "Content-Type": "text/html" } },
+    );
+  const request = (async (input: string) =>
+    input.includes("gearfrost.com")
+      ? page("Red and White Long Sleeve Tee")
+      : page("Washed Graphic Bomber Jacket - Grey")) as typeof fetch;
+  const resolve = async (_h: string, type: "A" | "AAAA") =>
+    type === "A" ? ["93.184.216.34"] : [];
+  const got = await retailOffers(
+    "key",
+    [item("gearfrost.com"), item("goodshop.com")],
+    request,
+    resolve,
+    4,
+  );
+  assert.deepEqual(
+    got.map((x) => x.store),
+    ["goodshop.com"],
+  );
+});
