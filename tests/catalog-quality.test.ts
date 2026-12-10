@@ -82,6 +82,7 @@ before(async () => {
     "202611270038_photo_white.sql",
     "202612080039_explore_price.sql",
     "202612090040_explore_strict.sql",
+    "202612100041_explore_tabs.sql",
   ])
     await db.exec(await readFile("supabase/migrations/" + file, "utf8"));
 });
@@ -221,4 +222,23 @@ test("style and price filters combine: only that style, in price order", async (
     [...prices].sort((a, b) => a - b),
   );
   assert.ok(prices.every((p) => p >= 20 && p < 200));
+});
+
+test("the new Explore tabs each return clothes, never accessories", async () => {
+  for (const tab of [
+    "Old Money",
+    "Oversized / Baggy",
+    "Essentials",
+    "Gorpcore",
+    "Smart Casual",
+    "Outerwear",
+    "Pants & Denim",
+  ]) {
+    const rows = await feed(tab);
+    assert.ok(rows.length >= 40, `${tab}: ${rows.length}`);
+    assert.ok(
+      rows.every((x) => x.category !== "Accessories"),
+      tab,
+    );
+  }
 });

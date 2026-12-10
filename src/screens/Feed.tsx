@@ -8,8 +8,12 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { Image } from "expo-image";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   AppHeader,
   Button,
@@ -28,6 +32,8 @@ import {
   type PriceFilter,
   explorePage,
   cardOutfit,
+  sized,
+  type ExploreOutfit,
 } from "../lib/explore";
 import { colors } from "../theme";
 import { useApp } from "../lib/state";
@@ -42,13 +48,17 @@ const CHIPS = [
   "Vintage",
   "Athleisure",
   "Formal",
+  "Old Money",
+  "Oversized / Baggy",
+  "Essentials",
+  "Gorpcore",
+  "Smart Casual",
   "Tops",
   "Shirts",
   "Knitwear",
   "Hoodies",
-  "Jackets",
-  "Denim",
-  "Bottoms",
+  "Outerwear",
+  "Pants & Denim",
   "Dresses",
   "Skirts",
   "Shorts",
@@ -56,6 +66,8 @@ const CHIPS = [
   "Accessories",
   "Swimwear",
 ];
+
+const FRESH = 5 * 60 * 1000;
 
 const SORTS = [
   ["", "Featured"],
@@ -172,8 +184,38 @@ export default function Feed() {
     const timer = setTimeout(() => setQuery(search), 300);
     return () => clearTimeout(timer);
   }, [search]);
+  // Load every tab's first page and first photos ahead of time, so switching
+  // tabs reads from memory instead of showing a loading state.
+  const client = useQueryClient();
+  const userId = session?.user.id;
+  useEffect(() => {
+    let stopped = false;
+    const queue = [...CHIPS];
+    const worker = async () => {
+      for (let chip = queue.shift(); chip && !stopped; chip = queue.shift()) {
+        const key = ["explore", userId, "", chip, ANY_PRICE];
+        await client.prefetchInfiniteQuery({
+          queryKey: key,
+          initialPageParam: -1,
+          queryFn: () => explorePage("", chip!),
+          staleTime: FRESH,
+        });
+        const first = client.getQueryData<{ pages: ExploreOutfit[][] }>(key);
+        const photos = (first?.pages[0] ?? [])
+          .slice(0, 4)
+          .flatMap((x) => (x.photo_url ? [sized(x.photo_url, 600)] : []));
+        void Image.prefetch(photos, "memory-disk");
+      }
+    };
+    void worker();
+    void worker();
+    void worker();
+    return () => {
+      stopped = true;
+    };
+  }, [client, userId]);
   const feed = useInfiniteQuery({
-    queryKey: ["explore", session?.user.id, query, selected, price],
+    queryKey: ["explore", userId, query, selected, price],
     initialPageParam: -1,
     queryFn: ({ pageParam }) => explorePage(query, selected, pageParam, price),
     getNextPageParam: (page, pages) =>
@@ -184,7 +226,7 @@ export default function Feed() {
           : page[page.length - 1]!.rank,
     // Keep the current cards up while a new filter loads, so nothing flashes.
     placeholderData: keepPreviousData,
-    staleTime: 30000,
+    staleTime: FRESH,
   });
   const data = feed.data?.pages.flat() ?? [];
   const priced = price !== ANY_PRICE;
@@ -249,12 +291,6 @@ export default function Feed() {
                     ? "Trending"
                     : "New"
                   : item.style || undefined
-              }
-              onTry={() =>
-                router.push({
-                  pathname: "/outfit/[id]",
-                  params: { id: item.id },
-                })
               }
             />
           </View>

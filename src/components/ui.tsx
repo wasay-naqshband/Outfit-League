@@ -358,7 +358,7 @@ export function AppHeader({
   action,
 }: {
   title: string;
-  action?: React.ReactNode; // shown beside the credits pill, e.g. the AI Assistant
+  action?: React.ReactNode; // full-width row under the search bar
   placeholder?: string;
   lead?: React.ReactNode; // shown before the chips, e.g. a filter pill
   query: string;
@@ -374,7 +374,6 @@ export function AppHeader({
         <Heading size={26} style={{ flex: 1 }}>
           {title}
         </Heading>
-        {action}
         <CreditPill compact />
         <SettingsButton />
       </View>
@@ -390,6 +389,7 @@ export function AppHeader({
           }
         />
       </View>
+      {action}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -576,6 +576,7 @@ export function StudioPhoto({
         style={{ flex: 1 }}
         contentFit="cover"
         contentPosition="top"
+        cachePolicy="memory-disk"
         accessibilityLabel={label}
       />
       {lift > 0 && (
@@ -599,13 +600,11 @@ export function OutfitCard({
   price,
   white,
   sticker,
-  onTry,
 }: {
   outfit: Outfit;
   price: string;
   white?: number | null;
   sticker?: string;
-  onTry: () => void;
 }) {
   const open = () =>
     router.push({ pathname: "/outfit/[id]", params: { id: outfit.id } });
@@ -664,15 +663,6 @@ export function OutfitCard({
             <Text numberOfLines={1} style={s.tilePrice}>
               {price}
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Try ${outfit.name}`}
-              onPress={onTry}
-              hitSlop={8}
-              style={s.tileTry}
-            >
-              <Icon name="sparkles" size={15} color={c.yellow} />
-            </Pressable>
           </View>
         </View>
       </View>
@@ -949,7 +939,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 20,
   },
   header: {
-    height: 214,
+    paddingBottom: 14,
     borderBottomLeftRadius: 36,
     borderBottomRightRadius: 36,
     paddingTop: 28,
@@ -1063,14 +1053,6 @@ const s = StyleSheet.create({
     color: c.ink,
   },
   tilePrice: { flex: 1, fontFamily: f.bold, fontSize: 13, color: c.ink },
-  tileTry: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: c.ink,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   promo: {
     height: 170,
     padding: 14,

@@ -39,8 +39,6 @@ export default function ShopSimilar() {
     staleTime: 1000 * 60 * 10,
   });
   const exact = item.data?.source_url && cleanSourceUrl(item.data.source_url);
-  const openOutfit = (outfit: string) =>
-    router.push({ pathname: "/outfit/[id]", params: { id: outfit } });
 
   return (
     <Page>
@@ -100,7 +98,6 @@ export default function ShopSimilar() {
                       price={outfit.price_label || "Sample"}
                       white={outfit.photo_white}
                       sticker={outfit.style || undefined}
-                      onTry={() => openOutfit(outfit.id)}
                     />
                   </View>
                 ))}

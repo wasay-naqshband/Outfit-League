@@ -26,8 +26,8 @@ const STARTERS = [
   "Outfit ideas for a date night",
 ];
 
-// "AI" mark: black disc, yellow letters, a yellow sparkle badge.
-function AiEmblem({ size }: { size: number }) {
+// Black disc with a yellow sparkle.
+function Emblem({ size }: { size: number }) {
   return (
     <View
       style={{
@@ -35,45 +35,17 @@ function AiEmblem({ size }: { size: number }) {
         height: size,
         borderRadius: size / 2,
         backgroundColor: colors.ink,
-        borderWidth: 2,
-        borderColor: colors.yellow,
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      <Text
-        style={{
-          fontFamily: fonts.bold,
-          fontSize: size * 0.4,
-          color: colors.yellow,
-          letterSpacing: 0.5,
-        }}
-      >
-        AI
-      </Text>
-      <View
-        style={{
-          position: "absolute",
-          top: -4,
-          right: -4,
-          width: size * 0.42,
-          height: size * 0.42,
-          borderRadius: size * 0.21,
-          backgroundColor: colors.yellow,
-          borderWidth: 1.5,
-          borderColor: colors.ink,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Icon name="sparkles" size={size * 0.24} color={colors.ink} />
-      </View>
+      <Icon name="sparkles" size={size * 0.5} color={colors.yellow} />
     </View>
   );
 }
 
-// AI Assistant button for the Explore and Closet headers; opens a
-// fashion-only chat. The server declines anything that isn't fashion.
+// Full-width "Fashion Assistant" button for the Explore and Closet headers;
+// opens a fashion-only chat. The server declines anything that isn't fashion.
 export function StylistChat() {
   const insets = useSafeAreaInsets();
   const { session } = useApp();
@@ -148,11 +120,27 @@ export function StylistChat() {
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Open your AI personal stylist"
-        hitSlop={6}
+        accessibilityLabel="Fashion Assistant"
         onPress={() => setOpen(true)}
+        style={({ pressed }) => ({
+          marginHorizontal: 20,
+          marginTop: 10,
+          height: 46,
+          borderRadius: 23,
+          backgroundColor: colors.ink,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8,
+          opacity: pressed ? 0.8 : 1,
+        })}
       >
-        <AiEmblem size={40} />
+        <Icon name="sparkles" size={18} color={colors.yellow} />
+        <Text
+          style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.white }}
+        >
+          Fashion Assistant
+        </Text>
       </Pressable>
       <Modal
         visible={open}
@@ -184,13 +172,13 @@ export function StylistChat() {
               paddingBottom: 12,
             }}
           >
-            <AiEmblem size={40} />
+            <Emblem size={40} />
             <Heading size={22} style={{ flex: 1 }}>
-              Your Personal Stylist
+              Your Fashion Assistant
             </Heading>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close stylist"
+              accessibilityLabel="Close Fashion Assistant"
               hitSlop={10}
               onPress={() => setOpen(false)}
             >
@@ -212,9 +200,8 @@ export function StylistChat() {
                     color: colors.text2,
                   }}
                 >
-                  I’m your personal AI fashion assistant, trained on fashion
-                  data. I help you match fits, coordinate colors, build outfits,
-                  and style your wardrobe.
+                  Hey! Ask me what to wear, what goes with what, or for outfit
+                  ideas.
                 </Text>
                 <View
                   style={{
@@ -274,7 +261,7 @@ export function StylistChat() {
             )}
             {busy && (
               <ActivityIndicator
-                accessibilityLabel="Stylist is typing"
+                accessibilityLabel="Fashion Assistant is typing"
                 style={{ alignSelf: "flex-start" }}
               />
             )}
@@ -300,7 +287,7 @@ export function StylistChat() {
               }}
             >
               <TextInput
-                accessibilityLabel="Ask your stylist"
+                accessibilityLabel="Ask Fashion Assistant"
                 value={text}
                 onChangeText={setText}
                 maxLength={600}
